@@ -114,6 +114,7 @@ If the user is adding an `Embed`-based screen (tablet master/detail, dashboard w
 - **Existing Layout / VM body change** → `jsonui-implement`
 - **Existing navigation change** → `jsonui-navigation-{ios,android,web}`
 - **Investigation only** → `jsonui-debug`
+- **Review instruction from CodeView** (a jui-viz channel message whose first line is `Instruction from the user, sent from CodeView's review screen by the user's action (id: …).`) → Workflow 2 on the change it names under 対象の変更; route each item, or the merge request, as `.claude/jsonui-workflow.md` → *Review instructions from CodeView* says
 - **A row `jsonui-test verify status` calls ineffective or broken, or code it calls unexecuted** → `jsonui-test` (Flow B2.4), which routes on to `jsonui-define` (a row, a `then`) or `jsonui-implement` (remove the branch)
 
 Tell the user which agent to launch, and pass along any necessary parameters (spec file, platform, mode, etc.).
