@@ -530,13 +530,22 @@ Also say when the spec's prose describes a state that no field or row carries. T
 
 ### 6.4 Show, then write
 
-Show the drafts as one table per screen: method · operation · status · draft (1–6) · the JSON to add · the spec words it rests on · the spec gaps it found. Ask which to accept. Write only the accepted ones. What is not accepted stays `uncovered`, visibly. From 1.9.0, a declined draft for an entry the baseline does not list keeps validate red — say so, and give the user their options: accept a draft, or (their decision, not yours) add the entry to the baseline by hand or record a first baseline, and review the diff. Never add an exclusion to make the number go down.
+Show the drafts as one table per screen: method · operation · status · draft (1–6) · the JSON to add · the spec words it rests on · the spec gaps it found. Ask which to accept. Write only the accepted ones. What is not accepted stays `uncovered`, visibly. From 1.9.0, a declined draft for an entry the baseline does not list keeps validate red — say so, and give the user their options: accept a draft, or (their decision, not yours) add the entry to the baseline by hand or record a first baseline, and review the diff. Never add an exclusion to make the number go down — nor to change what `jsonui-test verify status` says about a row: an excluded row is shown as excluded, and the user's viewer lists every new exclusion for review.
 
 ### 6.5 Close the loop
 
 1. `doc_validate_spec`
 2. `test_contracts_coverage` again — quote before and after on one line per platform: required · row · excluded · uncovered · not evaluated · exit · baselined (matched · new · stale[ · unmeasured now][ · vanished]). Take the counts from `platforms[].totals` (`statuses_required` and `units` are there from 1.8.118, before that add up `screens[]`), `exit` from `platforms[].exit`, and baselined · matched · new · stale · hidden · vanished from `platforms[].baseline`. A row that asserts `"api.<op>": "called"` for an operation the method did not reach before makes that (method, operation) a new unit, so `statuses required` can grow: draft the new units in another round, until a re-measure adds none
 3. Route to `jsonui-test` to regenerate branch tests and, when the app has a coverage baseline, to shrink it (`jsonui-test contracts baseline`) — you are Bash-free and never edit that file. Each new row and each `alsoStatuses` copy is a new generated test. If one goes red against the implementation, that is a finding for `jsonui-debug`. Do not weaken the row to make it green.
+
+### 6.6 Rows the verification record asks for
+
+`jsonui-test` and `jsonui-implement` route two findings of `jsonui-test verify` here (you are Bash-free and do not run it; ask for the entry they read):
+
+- **A branch no test executes** (`unexecuted.branches[]`: file, line, kind, excerpt, the method or helper class it belongs to). When it is behaviour the screen is meant to have, add the row that reaches it: `when` arranges the condition the excerpt tests, `then` states what the spec says results. When the spec says nothing about that behaviour, ask the user before writing the row — a row copied from the code makes the code its own specification. For a helper class, add a `unitContracts` case.
+- **A row that is not detected** (`rows[].detected: "no"`) whose `then` does not state what the branch does. State the result the spec gives — the state written, the message shown, the navigation — so that the generated test reads it.
+
+Neither is closed with `excludedOutcomes`, `unreachedOps`, a `note` or `platforms`. After writing, 6.5 steps 1 and 3 apply: validate, then route to `jsonui-test` to regenerate and to run `jsonui-test verify run` and `verify mutate` again.
 
 ---
 

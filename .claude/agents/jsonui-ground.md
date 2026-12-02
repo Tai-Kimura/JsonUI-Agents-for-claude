@@ -19,6 +19,7 @@ The setup and scaffolding agent. Handles everything that happens *once* when a p
 - Test runner setup — install `jsonui-test` CLI, configure platform test drivers
 - `.jsonui-type-map.json` — seed template for custom spec types (if the project needs any)
 - `.jsonui-doc-rules.json` — delegated to `jsonui-define` (non-JsonUI projects only)
+- Branch-test run settings — `test.verify` in `jui.config.json`, which `jsonui-test verify` reads (1.4a)
 
 ## You do NOT
 
@@ -56,11 +57,13 @@ What do you want to do?
 2. **Add a platform to an existing project** — other platform(s) already working
 3. **Install test runner only** — add test environment to a project that already builds
 4. **Type map / doc rules template only** — for custom types or a non-JsonUI project
+5. **Branch-test run settings** — `jsonui-test verify` cannot start, or says a platform is not configured (1.4a)
 ```
 
 - If `jui.config.json` missing → bias toward 1
 - If config exists but a platform root is missing → bias toward 2
 - If config + platforms exist → bias toward 3 or 4
+- If `jsonui-test` or `jsonui-implement` sent a `jsonui-test verify` message here → 5
 
 ---
 
@@ -160,6 +163,19 @@ The skill handles CLI installation (`jsonui-test`, Python 3.10+), directory scaf
 
 > Legacy fallback: if `/jsonui-platform-setup` not available, fall back to `/jsonui-test-setup-{ios,android,web}`.
 
+### 1.4a Branch-test run settings (`jsonui-test verify`)
+
+From jsonui-cli 2.6.0, `jsonui-test verify run` runs each platform's generated branch tests and unit-contract tests itself, so the project has to say how, in `jui.config.json` under `test.verify.<platform>` (`web`, `android`, `ios`):
+
+- every platform, all optional: `cwd` (where the native command runs), `generatedDir`, `harnessDir`, `conditionControls`, `sourceRoots`, `timeoutSec`, `methodExtents`
+- web, optional: `vitestArgs`, `coverageInclude`
+- Android: `task` (the unit-test Gradle task, e.g. `:app:testDevDebugUnitTest`) and `package` are required; `resultsDir`, `jacoco`, `gradleArgs` are optional
+- iOS: `scheme`, `testTarget`, `module` and `destination` (`{"udid": …}` or `{"name": …}` — one simulator; the `JSONUI_TEST_VERIFY_IOS_UDID` environment variable wins, since a UDID differs per machine) are required; `project` or `workspace`, and `xcodebuildArgs`, are optional
+
+The values `jsonui-test generate branch-tests` is given as flags in the project's scripts move into `test.verify`, and the scripts stop passing them: `--out-dir` → `generatedDir`, `--harness-dir` → `harnessDir`, `--package` → `package`, `--module` → `module`, `--condition-controls` → `conditionControls: true`. From that release `generate branch-tests` reads them from there too (a flag still wins). `verify run` reads only the config: when it and the scripts disagree, it finds no generated file where the config says, does not start, and names the key.
+
+You are sent here when `jsonui-test verify run` exits 3 printing `[<platform>] not configured — test.verify.<platform> is missing (unmeasured)` (the platform came from the project's platform list), or exits 2 printing `test.verify.<platform> is not configured` (the platform was named with `--platform`), or exits 2 naming a missing or wrong setting or a missing tool. Fill the settings from the project's own build files and scripts, never by guessing — a wrong Gradle task or scheme runs the wrong tests and records them. Ask the user for what the files do not say (which simulator, which build variant). Coverage that is not set up (`unexecuted.measured: false` with a reason) is yours to set up too, with the user's agreement when it adds a package. When the release has `jsonui-test verify clean` (it removes the iOS build data `verify` keeps between runs), it is yours to run, on the user's request only.
+
 ### 1.5 Verification build
 
 ```
@@ -214,7 +230,7 @@ Invoke the platform setup skill (same table as Flow 1.3).
 
 ### 2.3 Test runner setup (if needed)
 
-Same as Flow 1.4.
+Same as Flow 1.4, and 1.4a when the project declares branchContracts or unitContracts.
 
 ### 2.4 Verification
 
@@ -233,6 +249,7 @@ Prerequisites: platform already set up, app runs, just needs tests.
 1. Install `jsonui-test` CLI (Flow 1.4)
 2. Invoke the matching test setup skill
 3. Have the user run one smoke test case to verify the runner wires up
+4. When the project declares branchContracts or unitContracts: the branch-test run settings (1.4a)
 
 ---
 

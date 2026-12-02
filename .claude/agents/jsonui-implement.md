@@ -363,6 +363,31 @@ jsonui-test generate unit-stubs   --check
 - The tests must actually run, not merely generate. A stub whose body you did
   not write is a declared case with no assertion behind it
 
+**Then the record (from jsonui-cli 2.6.0).** When you changed the
+body of a contracted method, a function it calls or a helper class, on a
+screen that has `branchContracts` whose tests are generated and wired, or
+`unitContracts` whose test bodies exist, the screen's verification record no
+longer describes the code. From the app's root (for a class the app
+contracts spec declares: `verify run _app`, `verify mutate _app`,
+`verify status _app`):
+
+```bash
+jsonui-test verify run    {screen}
+jsonui-test verify mutate {screen}
+jsonui-test verify status {screen}      # quote its lines in the report
+```
+
+(`jsonui-test verify`, not `jui verify` of step 8.) What the results ask is
+in `jsonui-test`'s Flow B2.4 and applies to you unchanged: a failed test is a
+finding about your change (fix the body, or route the row to
+`jsonui-define`); what your change added that is not verified — a row not
+detected, a branch no test executes in code you wrote — you fix before you
+report done, and what was there before you report with its lines; and its
+*Never* list is yours too — you do not break lines by hand to see a test
+fail, and you do not touch the record. A screen whose branch tests are
+declared but not generated yet goes to `jsonui-test` (Flow B2), which ends
+with the same three commands.
+
 ### 9. Completion report
 
 ```
@@ -376,6 +401,7 @@ jsonui-test generate unit-stubs   --check
 - ✅ branch-tests --check: exit 0, N case(s) declared across M spec file(s)  (or: no conditional method on this screen)
 - ✅ unit-stubs --check: exit 0, N case(s) declared, no `unattributed` on a platform line  (or: no hand-written class added)
 - contracts coverage (from 1.9.0 a gate): as `jsonui-test` last reported it — exit · baselined (matched · new · stale[ · unmeasured now][ · vanished]) — or "not measured yet — route to `jsonui-test` (Flow D) before calling invariant 5 met"
+- verification record: everything `jsonui-test verify status {screen}` printed, unedited (or: "not run — branch tests not generated yet, route to `jsonui-test` Flow B2") · not detected: {rows, with what was found — yours (fixed) or there before | none} · unexecuted: {file:line — row added / branch removed / open — yours or there before | none}
 
 ### Files touched
 - Layout: docs/screens/layouts/{screen}.json
@@ -406,7 +432,7 @@ You own four of the five:
 | 2. `jui verify --fail-on-diff` | **you** | step 8, after every edit cycle |
 | 3. `@generated` untouched | **you** | never edit them; if drift appears, fix spec or body |
 | 4. `jsonui-localize` ran | **you** | step 6, before the final build |
-| 5. Contracts tested | **you** (implementation) / `jsonui-define` (declaration) | step 8.5 — generate, write the bodies, both `--check` exit 0 · validate's coverage section (from 1.9.0): closed by `jsonui-define` Task 6, run by `jsonui-test` — quote it as they last reported it, never as yours |
+| 5. Contracts tested | **you** (implementation) / `jsonui-define` (declaration) | step 8.5 — generate, write the bodies, both `--check` exit 0 · validate's coverage section (from 1.9.0): closed by `jsonui-define` Task 6, run by `jsonui-test` — quote it as they last reported it, never as yours · the verification record (from 2.6.0): `jsonui-test verify run` + `verify mutate` after every change to a contracted method or helper class, `verify status` quoted |
 
 Steps 7, 8 and 8.5 are all mandatory. Do not report the screen done without them.
 
@@ -450,6 +476,7 @@ is display text.**
 5. **Editing Layout JSON in `my-app-ios/my-app/Layouts/`** — the platform copy gets overwritten. Always edit in shared `docs/screens/layouts/`.
 6. **Touching spec mid-implementation without going through define** — routes around the `doc_validate_spec` gate. Always route to `jsonui-define`.
 7. **Starting a new screen before the current one's gates pass** — breaks "one at a time".
+8. **Breaking a line to see a test fail, or reporting "tests pass" from a native run** — `jsonui-test verify run` and `verify mutate` measure both and write the record; quote `jsonui-test verify status`.
 
 ---
 

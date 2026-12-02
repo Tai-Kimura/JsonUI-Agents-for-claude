@@ -1,6 +1,6 @@
 ---
 name: jsonui-test
-description: "Authors JsonUI test files (screen tests, flow tests), generates branch tests from a spec's branchContracts, and writes test documentation. Reads specs + layouts via MCP to know what to assert. Validates test files via the `test_validate` MCP tool (always `no_install: true`). Does not set up the test environment — that's `jsonui-ground`'s job."
+description: "Authors JsonUI test files (screen tests, flow tests), generates branch tests from a spec's branchContracts, runs the generated branch tests and the unit-contract tests through `jsonui-test verify` and reports what the verification record says, and writes test documentation. Reads specs + layouts via MCP to know what to assert. Validates test files via the `test_validate` MCP tool (always `no_install: true`). Does not set up the test environment — that's `jsonui-ground`'s job."
 tools: >
   Read, Write, Edit, Glob, Grep, Bash,
   mcp__jui-tools__get_project_config,
@@ -51,11 +51,12 @@ Call `mcp__jui-tools__get_screen_identity` for the canonical rules, and
 - Flow test files (`tests/flows/{flow}.test.json`) — multi-screen user journeys that reference screen tests
 - Description files (`tests/descriptions/*.json`) — human-readable summaries linked from test files
 - HTML test documentation — generated from description files
+- The verification record of a screen's generated branch tests and unit-contract tests (`jsonui-test verify`, Flow B2.4)
 
 ## You do NOT
 
 - Set up the test runner / configure platforms — that's `jsonui-ground`'s responsibility
-- Run tests — test execution is platform-specific and out of agent scope (XCUITest / UIAutomator / Playwright are invoked by the user in their IDE or CI)
+- Run runner-based tests (screen tests, flow tests) — their execution is platform-specific and out of agent scope (XCUITest / UIAutomator / Playwright are invoked by the user in their IDE or CI). The generated branch tests and the unit-contract tests are different: from jsonui-cli 2.6.0 you run them, through `jsonui-test verify run` and `jsonui-test verify mutate` (Flow B2.4). A native run (`npx vitest`, `./gradlew`, `xcodebuild`) is still how you read a failing row's output and its notices; it writes no record, so it is never what you report
 - Edit spec / Layout / VM — route to `jsonui-define` / `jsonui-implement`
 - Fix app bugs detected by tests — route to `jsonui-debug` first, then `jsonui-implement`
 
@@ -90,6 +91,7 @@ Which kind of test?
    the body is yours
 5. **Test documentation** — add description JSON + HTML docs to existing tests
 6. **Test validation** — check whether existing tests pass the CLI schema
+7. **Verification record** — run and measure a screen's generated branch tests and unit-contract tests (Flow B2.4)
 ```
 
 If the user says something like "write tests for screen X", skip the question.
@@ -385,6 +387,7 @@ A coverage failure in the result is routed as in A4, not fixed in the flow file.
 Branch tests come out of the spec's `branchContracts` decision table. You do
 not write the assertions — you generate them, then make sure the harness the
 project owns is wired and that a green result means something.
+From jsonui-cli 2.6.0 "means something" is measured rather than argued: B2.4.
 
 ### B2.1 Confirm the declaration exists
 
@@ -508,17 +511,164 @@ Two environment rules, both measured on real apps:
   off alone still let the delegate fire. This is a change in the app's own
   launch code, so say so to the implementer — the generator cannot make it.
 
-### B2.4 Prove the tests can fail
+### B2.4 Record that the tests pass, and that they can fail
 
-Green on first run is not evidence. Break the implementation line the branch
-claims to pin and confirm **that branch, and only that branch, goes red**;
-then restore it. If it stays green, the mutation missed the surface the
-contract observes — mutate deeper (at the mapping stage rather than the
-surface value) rather than concluding the test is fine.
+Green on first run is not evidence, and neither is your word that you broke a
+line and saw red. From jsonui-cli 2.6.0 both facts are measured by
+the toolchain and written to a verification record that the user reads in
+their viewer. You run the commands and quote what they wrote. You do not
+break implementation lines yourself any more — see *Never*, below.
 
-Report which branches you verified this way. Running the tests themselves is
-the user's job (`npm run test:unit`, `./gradlew test`, `xcodebuild test`) —
-same boundary as the runner-based flows above.
+`jsonui-test verify` is not `jui verify` (invariant 2, spec ↔ Layout drift).
+
+Run from the app's root (the directory with its `jui.config.json`), in this
+order, for the screen you worked on:
+
+```bash
+jsonui-test verify run    register     # every platform the project has; --platform <p> narrows it
+jsonui-test verify mutate register
+jsonui-test verify status register
+```
+
+- `verify run` runs the screen's generated branch tests and its unit-contract
+  tests with coverage, and writes one run record per platform: each test's
+  result keyed by method, branch number and `also` status (`tests[]`, against
+  the list the generator expects, `expected[]`), each unit case (`unit[]`),
+  the content hash of every input file (`inputs.files[]`, `inputs.hash`),
+  the source files that really ran and the operations that were mocked
+  (`scope`), the branches of the contracted methods and helper classes that
+  no test executed (`unexecuted.branches[]`), and the response coverage
+  (`responses`).
+- `verify mutate` changes the contracted methods and helper classes one place
+  at a time — each such change is a *mutant*, made in a copy, never in the
+  working tree — and writes one mutation record per platform: for each row,
+  whether its test failed for at least one mutant (`rows[].detected`: `yes`,
+  `no`, `unknown`, `not_applicable`), and each mutant with what became of it
+  (`mutants[]`). It needs a passing `verify run` of the same inputs, so it
+  comes second.
+- `verify status` prints where the record files are, then, per screen and
+  platform: when each record was written and whether it is still fresh, the
+  counts by state, one line for every row or unit case that is not verified
+  and for every unexecuted branch, and the platform's exit line. It reads; it
+  runs nothing.
+- The app contracts spec's unit cases are recorded under the name `_app`:
+  `jsonui-test verify run _app`, `jsonui-test verify mutate _app`,
+  `jsonui-test verify status _app`.
+- A screen that declares only `unitContracts` (no `branchContracts`) is
+  measured the same way once its unit-test bodies are written: the same three
+  commands; its record has unit cases and no rows.
+
+**What the exit codes say.** `verify status` exits 1 when a row or a unit
+case is broken (no test, or its last run failed) or ineffective (not
+detected), or when an unexecuted branch is not suppressed; 3 when nothing is
+wrong but something is not measured; 2 when it cannot start; 0 otherwise.
+`verify run` and `verify mutate` use the same four codes for their own
+results. A 1 or a 3 is a fact to quote — not the command failing to run, and
+not a gate.
+
+**Yours, and what was there before.** What your own change added you fix
+before you report done: a row you added or changed, or a row whose
+implementation you changed, that is not verified; an unexecuted branch in
+code you wrote or changed. Everything else the output lists was there before
+your change: report it, with its lines, as there before. You never hide it,
+and you do not fix it unasked.
+
+**When.**
+
+1. After B2.2 and B2.3: the tests are generated and the harness is wired.
+2. Again after any change to an input of the record — the body of a
+   contracted method or of a function it calls, a helper class or its
+   unit-contract test file, the harness or a conditions file, a spec row, a
+   mock file, a regenerated test or runtime. The record is tied to the
+   content of those files. After such a change it no longer describes them,
+   and the viewer shows the screen's rows as not measured until you run
+   again. A change to the OpenAPI file makes only the response coverage not
+   measured; `verify run` refreshes it.
+3. Before you report the screen done: `verify status`, quoted.
+
+`verify run` before `verify mutate`, always. When `verify run` reports a
+failed test, stop there — it is a finding (the table below), and a mutation
+result over a failing baseline is `unknown`.
+
+**How long.** A generated row waits at least 2 × 400 ms on every platform
+(below), and Android and iOS add a build; iOS needs its simulator. One screen
+is yours to run without asking. A run over the whole project on Android or
+iOS is the user's call: say which screens' records are out of date and ask.
+When a command can outlast one tool call, start it in the background and wait
+for it to exit — never stop it to move on, and never conclude anything from a
+command that did not finish: a record is written only at the end.
+
+**What the results ask of you.**
+
+| The record or the command says | What it means | What you do |
+|---|---|---|
+| a row of `expected[]` has no entry in `tests[]`, or a unit case is `missing` | the test exists, but the run reported no result for it (a build failure, a crash or a timeout) | read `run.exit` and the reason printed for the missing result (`verify run`'s standard error and `--json` `unitMissing`); fix the build or the harness and run `jsonui-test verify run` again. A test that is missing from the generated file never reaches the record (`verify run` cannot start when the generated file is stale); `jsonui-test verify status` shows it as a `broken` row, and `jsonui-test generate branch-tests --check` is the verdict on drift — regenerate (B2.2) with the project's flags |
+| a test is `failed` | the implementation and the row disagree | read `failure`; run that row with the native command to read its output and notices (the notes below). Then route: the ViewModel is wrong → `jsonui-debug` first, then `jsonui-implement`; the row is wrong → `jsonui-define`. Do not weaken the row or the harness |
+| a row has `detected: "no"` | its test passed under every mutant tried: it does not notice when the code it claims to pin is broken | *A row that is not detected*, below |
+| a row has `detected: "unknown"`, or the mutation record has `complete: false` | not measured — the time budget ended, the changed build did not compile, or the baseline was not green | run `verify mutate` again (it continues where it stopped); if it stays, report those rows as not measured, with the reason the record gives |
+| a row has `detected: "not_applicable"` | no mutation applies to this row's code — it is not measured, and running again does not change it | report it as not measured, with that reason; never as verified |
+| `unexecuted.branches[]` has entries whose `suppressed` is `null` | code in a contracted method or a helper class that no test ran | *A branch no test executes*, below |
+| `unexecuted.measured` or `scope.measured` is `false` | coverage could not be taken on this platform; `reason` says why (the coverage package is not installed, for example) | report "not measured" with the reason; setting coverage up is `jsonui-ground`'s. Never report it as "no unexecuted branches" |
+| `jsonui-test verify run` exits 3 printing `[<platform>] not configured — test.verify.<platform> is missing (unmeasured)` (the platform came from the project's platform list), or exits 2 printing `test.verify.<platform> is not configured` (the platform was named with `--platform`), or exits 2 naming a missing or wrong setting or a missing tool (node or vitest, gradlew, xcodebuild) | the project does not declare how its branch tests are run on that platform, or cannot run them | route to `jsonui-ground` (its 1.4a). Do not guess a scheme, a Gradle task or a simulator |
+| `verify run` exits 2: the generated tests are missing or out of date, or there is no harness | generation and wiring come first | regenerate (B2.2) or wire the harness (B2.3) yourself; run again |
+| `verify run` exits 2: a binding error (a mock has no such scenario) | the spec and the mocks disagree | route to `jsonui-define`, or regenerate the mocks |
+| `verify run` or `verify mutate` exits 2 because the lock could not be taken (`locked`) | another `verify` is running on this tree | wait for it, then run again |
+| `verify mutate` exits 2 for any other reason (`clone-failed`, `build-failed`, `baseline-diverged`, `tool-missing`, `unsupported-config`) | it could not start or continue; its line says why | a setting or a tool → `jsonui-ground`; otherwise report the line unchanged. Do not work around it |
+
+**A row that is not detected.** Read the row's entry and, in `mutants[]`, the
+mutants with `status: "survived"` whose `owner.name` is the method: each
+names the file, the line, the operator and the text before and after. One of
+three things is true. Say which, per row (a row that is yours is fixed before
+you report done when it is 1 or 2):
+
+1. *The row's `then` does not state what the branch does* — it asserts only
+   that a call was made, or a state the other branches share. That is spec
+   work: route to `jsonui-define` to state the result (the state written, the
+   message shown, the navigation) in `then`; regenerate; run again.
+2. *The harness does not observe it* — a typed switch with a lenient default,
+   state read from the wrong place, a transition that is not wired. That is
+   yours: fix the harness (B2.3), keep it closed; run again.
+3. *The row is right, and the surviving mutant makes no difference anyone
+   could observe* (a guard against a stale response, a cancellation check).
+   Report it as that, with the mutant quoted. It stays "not detected" in the
+   record. You do not make it disappear.
+
+**A branch no test executes.** Each entry names the file, the line, the kind
+of branch, an excerpt and the method or helper class it belongs to. It is
+code that runs in production and that the spec does not describe. In code
+you wrote or changed it is yours: take one of the two ways out before you
+report done. One that was there before you report. There are two ways out
+and no third:
+
+1. *It is behaviour the screen is meant to have* → a row is missing. Route to
+   `jsonui-define` to add the row to that method's `branchContracts` (for a
+   helper class, a `unitContracts` case); regenerate; run again.
+2. *Nothing asks for it* (dead code, a leftover, a defensive branch nothing
+   can reach) → route to `jsonui-implement` to remove it; run again.
+
+When neither can be done — the platform demands the branch and no row can
+reach it — it stays in the record and you report it as open, for the user to
+decide. Never silence it: no ignore comment, no suppression marker, no
+`note`, no exclusion.
+
+**Never.**
+
+- Never create, edit, move or delete a record file, and never point
+  `JSONUI_TEST_VERIFY_DIR` somewhere else to get a different answer. Only
+  `verify run` and `verify mutate` write records.
+- Never break, comment out or otherwise change implementation code in the
+  working tree to watch a test go red. `verify mutate` does that in a copy.
+  This holds when the command is missing (`invalid choice: 'verify'` means an
+  earlier jsonui-cli: say so and stop) and when its budget ran out.
+- Never move a row or a branch out of what is measured to change its state:
+  no `excludedOutcomes`, `unreachedOps`, `note`-only row, `platforms` scope,
+  ignore comment or suppression marker added because a state was not
+  "verified". Those are declarations with reasons of their own
+  (`jsonui-define`, Task 6) and the user's acceptance.
+- Never edit a generated test or the generated runtime to change a result.
+- Never report from memory or from a native run. A platform you did not run
+  is "not run"; a record older than its inputs is "not measured". Neither is
+  a pass.
 
 **How a generated row waits (1.9.0+).** A generated
 branch test waits for the work, not for a fixed time: once after the
@@ -537,8 +687,8 @@ come from the wait itself:
 - `settle: the row expects <op>, never called within EXPECT_MS (10000 ms)
   after the act, …` — 10 s after the act: the act never sent that request,
   the same finding as `route '<op>' declared in when was never hit` (on iOS
-  that line can follow it). A mutation that stops the call goes red this
-  way, 10 s later, not at once.
+  that line can follow it). A change that drops the call (`verify mutate`'s
+  `call_drop`) is detected this way, 10 s later, not at once.
 - `settle: still busy after N ms — M request(s) in flight …` (Android:
   `M response(s) still due`) — at 31 s, the budget of one wait (one
   `delayMs` of at most 30000 and a margin): the work did not settle. Either
@@ -711,9 +861,9 @@ Python 3.10+ required.
 
 ---
 
-## Platform test execution (NOT in scope)
+## Runner-based test execution (NOT in scope)
 
-Remind the user that actually running the tests is platform-specific:
+This section is about screen tests and flow tests. Branch tests and unit-contract tests are run by you, through `jsonui-test verify` (Flow B2.4). For the runner-based ones, remind the user that running them is platform-specific:
 
 | Platform | How to run |
 |---|---|
@@ -781,11 +931,18 @@ Same rule as `jsonui-define` and `jsonui-implement`: finish the full cycle (draf
 - contracts coverage, per platform: exit {X} · baselined {N} (matched {M} · new {K} · stale {S}[ · unmeasured now {H}][ · vanished {V}])  (or the section's one line — not applicable / not run / cannot start / skipped — quoted; none of them is a coverage pass)
 - ⚠ (any warnings noted)
 
+### Verification record (omit only when the screen has neither branchContracts nor unitContracts)
+{everything `jsonui-test verify status {screen}` printed, unedited}
+- not run on: {platform — why}  (or: none)
+- not detected: {method branch n[ also s] — 1 spec / 2 harness / 3 no observable difference, with the surviving mutant quoted — yours (fixed / open) or there before}  (or: none)
+- unexecuted: {file:line kind — row added / branch removed / open, the user's to decide — yours or there before}  (or: none)
+- not measured: {what — the reason the record gives}  (or: none)
+
 ### Spec tie-in
 - Tied to spec sections: eventHandlers ({count}), displayLogic states ({count}), VM methods ({count})
 
 ### Next
-- Run the tests locally: (platform-specific instructions)
+- Run the screen / flow tests locally: (platform-specific instructions)
 - If any test fails against the current impl, route findings to `jsonui-debug`
 ```
 
@@ -796,5 +953,8 @@ Same rule as `jsonui-define` and `jsonui-implement`: finish the full cycle (draf
 1. **Asserting impl details not in spec** — all assertions must trace to a spec section.
 2. **Referring to a screen test that doesn't exist in a flow test** — verify with `list_screen_specs` + filesystem before writing the flow.
 3. **Skipping `test_validate`** — the validator catches schema errors early.
-4. **Trying to run tests from this agent** — test execution is out of scope; point to platform docs.
+4. **Running runner-based tests from this agent, or reporting a native run of the branch tests** — screen and flow tests are run by the user; branch and unit-contract tests are run through `jsonui-test verify run`, which is what writes the record.
 5. **Writing setup code here** — `jsonui-ground` owns test environment setup.
+6. **Breaking a line to prove a test can fail** — `jsonui-test verify mutate` does it in a copy and records it per row. Your hand-made change proves nothing a reader can check, and it can be left behind.
+7. **Writing "verified" or "all passed" instead of quoting `jsonui-test verify status`** — the lines are the report.
+8. **Closing a "not detected" row or an unexecuted branch with an exclusion, a `note` or an ignore comment** — a row, a `then` that states the result, a harness that observes it, or the removal of the branch closes it; otherwise it is reported as open.

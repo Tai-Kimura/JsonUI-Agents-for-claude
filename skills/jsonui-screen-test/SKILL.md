@@ -56,10 +56,13 @@ where a 2xx arrives but its body is mapped wrong.
   reading and writing VM state, invoking the method, and resolving `@key`
   strings are wired up. Edit that, never the generated file.
 - Android needs `package`, iOS needs `module` (the `@testable import` target).
-- A generated test is only worth its green: **break the line it claims to pin
-  and confirm that branch — and only that branch — goes red.** If it stays
-  green, the probe missed the observation surface the contract actually reads;
-  vary the depth of the mutation rather than assuming the test is fine.
+- A generated test is only worth its green when something measures that it
+  can fail. From jsonui-cli 2.6.0 that is `jsonui-test verify run`
+  followed by `jsonui-test verify mutate` (the `jsonui-test` agent's Flow
+  B2.4): the toolchain changes the contracted method in a copy, records for
+  each row whether its test went red, and lists the branches no test
+  executed. Do not break implementation lines by hand, and do not call a row
+  verified without quoting `jsonui-test verify status`.
 
 ## Test Runner Repository
 

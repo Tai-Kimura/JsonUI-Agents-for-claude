@@ -26,7 +26,7 @@ Every task must satisfy all five invariants:
 2. `jui verify --fail-on-diff` must pass with no drift — **and you must read both of its counts**: `verified N of M screen(s)` and `checked against the spec's declarations: K of E externally authored layout(s) — F finding(s)`. Screens whose layout is authored externally are not in `verified`; they are checked on the `checked` line, and its findings are WARNINGs that do not affect the exit code unless `"verify": {"external": "gate"}`. `verified 0` with `checked` 0 or missing (the line is printed only when there is an externally authored layout) means the check did not run, not that it passed.
 3. `@generated` files are never hand-edited — edit the spec instead.
 4. `jui lint-strings` must be clean (and `jsonui-localize` run for VM-side strings) before a screen is considered done.
-5. Conditional logic and hand-written code are **declared and tested** — `branchContracts` / `unitContracts` where the entry makes a real test exist, and `jsonui-test generate branch-tests --check` / `unit-stubs --check` exit 0, and (from 1.9.0) `jsonui-test validate` passes its coverage section — nothing outside the app's baseline, nothing stale or vanished in it, nothing that cannot be baselined. A method with no branches and nothing to assert gets no entry.
+5. Conditional logic and hand-written code are **declared and tested** — `branchContracts` / `unitContracts` where the entry makes a real test exist, and `jsonui-test generate branch-tests --check` / `unit-stubs --check` exit 0, and (from 1.9.0) `jsonui-test validate` passes its coverage section — nothing outside the app's baseline, nothing stale or vanished in it, nothing that cannot be baselined. From jsonui-cli 2.6.0, whether those tests can fail and whether they passed on the code as it is now are measured too (`jsonui-test verify run`, then `jsonui-test verify mutate`) and reported by quoting `jsonui-test verify status` — never by saying "passed". What an agent's own change left not verified it fixes before reporting done; what was there before it reports. A method with no branches and nothing to assert gets no entry.
 
 Full details in `.claude/jsonui-rules/invariants.md`.
 
@@ -43,6 +43,8 @@ Agents call the `jsonui-mcp-server` for spec reads, layout reads, component look
 5. Bypass bug-trace investigation for Workflow 2 bug fixes — the spec-first trace dramatically improves accuracy.
 6. Invent behavior that is not in the spec — ask the user or update the spec first.
 7. Record the first coverage baseline (`jsonui-test contracts baseline --initial`), or pass `--no-coverage-check`, to turn `jsonui-test validate` green — the first recording is the user's decision; agents only shrink an existing baseline (see `.claude/jsonui-rules/invariants.md`).
+8. Break implementation code in the working tree to prove a test can fail — `jsonui-test verify mutate` does it in a copy and records it.
+9. Write, move or delete a verification record, or add an exclusion, a `note`, a `platforms` scope or an ignore comment so that a row or a branch stops showing as not verified.
 
 ### File layout
 

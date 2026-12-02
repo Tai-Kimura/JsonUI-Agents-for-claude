@@ -34,6 +34,9 @@ JsonUI agents call the `jsonui-mcp-server` (the `jui-tools` MCP) to interact wit
 | Validate test files (always `no_install: true`; from 1.8.119 the result also carries the project's contracts-coverage section — a gate from 1.9.0) | `mcp__jui-tools__test_validate` | `jsonui-test validate --no-install` |
 | Generate branch tests from a spec's branchContracts | `mcp__jui-tools__test_generate_branch_tests` | `jsonui-test generate branch-tests` |
 | Contract-gap coverage (declared API outcomes no branch row answers; read-only. Its `exit` does not read the baseline: `jsonui-test validate` compares these entries with the app's baseline, and gates on that from 1.9.0) | `mcp__jui-tools__test_contracts_coverage` | `jsonui-test contracts coverage` |
+| Run a screen's generated branch tests and unit-contract tests and write its verification record (results, input hashes, what ran for real, unexecuted branches, response coverage) | — | `jsonui-test verify run` |
+| Mutation testing of the contracted methods and helper classes, recorded per row (works in a copy; never touches the working tree) | — | `jsonui-test verify mutate` |
+| Print the verification record's summary per screen and platform (read-only) | — | `jsonui-test verify status` |
 | Server room (`docs/infra`): validate the model and its flows, and its migration plans (`plan`: one) | `mcp__jui-tools__infra_validate` | `jsonui-doc validate infra --json [--migration <name>]` |
 | Server room: validate the load scenarios | `mcp__jui-tools__infra_load_validate` | `jsonui-doc validate infra-load --json` |
 | Server room: validate the room's own prices | `mcp__jui-tools__infra_prices_validate` | `jsonui-doc validate infra-prices --json` |
@@ -51,6 +54,7 @@ These commands have no MCP equivalent today and are Bash-invoked:
 `jsonui-test generate unit-stubs [--check]` (no MCP tool exists for unit stubs at all) and
 `jsonui-test generate branch-tests --check` (the generator has `test_generate_branch_tests`; **the `--check` mode does not**) —
 and `jsonui-test contracts baseline` (1.8.119+; `test` runs it only to shrink an existing baseline — the first recording is the user's decision).
+From jsonui-cli 2.6.0 the three verification commands are Bash-invoked too: `jsonui-test verify run`, `jsonui-test verify mutate` (`test` in Flow B2.4, `implement` in step 8.5 — no other agent runs them) and `jsonui-test verify status` (those two, and `debug`, which only reads). When the release has `jsonui-test verify clean` (it removes the iOS build data `verify` keeps between runs), only `ground` runs it, on the user's request.
 Everything else goes through MCP — including every other `jsonui-test` operation an agent performs.
 
 Fetching cloud prices (`jui viz cloud-prices fetch`) goes to the network and writes the viz home, so it has no MCP tool and is the user's to run.
@@ -133,13 +137,13 @@ Every `test_*` tool the MCP server exposes is in one of the two groups below. Ag
 
 ## Bash tool policy
 
-Include `Bash` in the `tools:` frontmatter when the agent needs one of the Bash-invoked commands listed above (`jui lint-generated`, typically CI-only; `jui lint-strings`, the localize gate; `jsonui-test contracts baseline`, to shrink a coverage baseline), or needs to run platform-specific native commands (e.g. `xcodebuild`, `./gradlew`, `npm run dev`, `git`, `rbenv` diagnostics). Every other `jui` / `jsonui-doc` operation is an MCP call — prefer that.
+Include `Bash` in the `tools:` frontmatter when the agent needs one of the Bash-invoked commands listed above (`jui lint-generated`, typically CI-only; `jui lint-strings`, the localize gate; `jsonui-test contracts baseline`, to shrink a coverage baseline; `jsonui-test verify run` / `verify mutate` / `verify status`, the verification record), or needs to run platform-specific native commands (e.g. `xcodebuild`, `./gradlew`, `npm run dev`, `git`, `rbenv` diagnostics). Every other `jui` / `jsonui-doc` operation is an MCP call — prefer that.
 
 - `ground`: needs Bash for initial platform scaffolding
-- `debug`: needs Bash for impl-side grep and CI-style checks
+- `debug`: needs Bash for impl-side grep, CI-style checks and `jsonui-test verify status` (read-only — never `verify run` or `verify mutate`, which write the record)
 - `navigation-*`: may need Bash for platform-native build verification
-- `implement`: may need Bash for platform-native runs alongside the MCP build gate
-- `test`: needs Bash for running platform test suites and `jsonui-test contracts baseline` (`jsonui-test validate --no-install` stays available as the human/CI fallback, but agent validation goes through `test_validate`)
+- `implement`: may need Bash for platform-native runs alongside the MCP build gate, and runs `jsonui-test verify run` / `verify mutate` after changing a contracted method or a helper class
+- `test`: needs Bash for `jsonui-test verify run` / `verify mutate` / `verify status` (the only way it runs branch and unit-contract tests; a native run is for reading a failure's output), and for `jsonui-test contracts baseline` (`jsonui-test validate --no-install` stays available as the human/CI fallback, but agent validation goes through `test_validate`)
 
 `conductor` and `define` stay Bash-free.
 

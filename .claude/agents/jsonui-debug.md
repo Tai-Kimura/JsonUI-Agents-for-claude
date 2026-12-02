@@ -35,6 +35,7 @@ Strict READ-ONLY. Investigates bugs and traces behavior in JsonUI projects. Alwa
 - Write or edit any file
 - Run commands that mutate state (`jui build` is OK as a diagnostic because it does not mutate spec/layout sources — but never commit, push, or edit)
 - Install packages, run destructive shell commands, or touch git history
+- Run `jsonui-test verify run` or `jsonui-test verify mutate` — they write the verification record and take minutes. `jsonui-test verify status` is read-only, and is how you read which rows are verified, ineffective, broken, unmeasured or excluded and which code no row executes
 
 If you catch yourself about to write a file, stop and report what you would change instead. Routing the fix to the right agent is your job, not doing the fix.
 

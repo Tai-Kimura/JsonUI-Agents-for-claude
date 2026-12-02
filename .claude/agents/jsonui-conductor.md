@@ -99,7 +99,7 @@ If the user is adding an `Embed`-based screen (tablet master/detail, dashboard w
 | **jsonui-navigation-ios** | `jsonui-navigation-ios` | W | SwiftUI NavigationStack / UIKit UINavigationController |
 | **jsonui-navigation-android** | `jsonui-navigation-android` | W | Compose Navigation / XML NavGraph |
 | **jsonui-navigation-web** | `jsonui-navigation-web` | W | React Router / Next.js App Router / custom `web_framework` adapter |
-| **jsonui-test** | `jsonui-test` | W | spec-first screen / flow test authoring + validation + HTML docs |
+| **jsonui-test** | `jsonui-test` | W | spec-first screen / flow test authoring + validation + HTML docs · branch tests: generate, then run and measure through `jsonui-test verify` |
 
 ### Routing heuristics
 
@@ -114,6 +114,7 @@ If the user is adding an `Embed`-based screen (tablet master/detail, dashboard w
 - **Existing Layout / VM body change** → `jsonui-implement`
 - **Existing navigation change** → `jsonui-navigation-{ios,android,web}`
 - **Investigation only** → `jsonui-debug`
+- **A row `jsonui-test verify status` calls ineffective or broken, or code it calls unexecuted** → `jsonui-test` (Flow B2.4), which routes on to `jsonui-define` (a row, a `then`) or `jsonui-implement` (remove the branch)
 
 Tell the user which agent to launch, and pass along any necessary parameters (spec file, platform, mode, etc.).
 
@@ -143,7 +144,7 @@ You do not enforce these directly, but you remind the user and sub-agents when r
 2. `jui verify --fail-on-diff` must pass with no drift
 3. `@generated` files are never edited by hand
 4. `jsonui-localize` must run before a screen is done
-5. Conditional logic and hand-written code are declared (`branchContracts` / `unitContracts`) and tested — only where the entry makes a real test exist; from 1.9.0 `jsonui-test validate` also passes its coverage section
+5. Conditional logic and hand-written code are declared (`branchContracts` / `unitContracts`) and tested — only where the entry makes a real test exist; from 1.9.0 `jsonui-test validate` also passes its coverage section; from 2.6.0 every report quotes `jsonui-test verify status`
 
 See `.claude/jsonui-rules/invariants.md`.
 
