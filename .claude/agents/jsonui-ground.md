@@ -168,7 +168,7 @@ The skill handles CLI installation (`jsonui-test`, Python 3.10+), directory scaf
 From jsonui-cli 2.6.0, `jsonui-test verify run` runs each platform's generated branch tests and unit-contract tests itself, so the project has to say how, in `jui.config.json` under `test.verify.<platform>` (`web`, `android`, `ios`):
 
 - every platform, all optional: `cwd` (where the native command runs), `generatedDir`, `harnessDir`, `conditionControls`, `sourceRoots`, `timeoutSec`, `methodExtents`
-- web, optional: `vitestArgs`, `coverageInclude`
+- web, optional: `vitestArgs`, `coverageInclude`. The web app needs `@vitest/coverage-v8` in its `devDependencies`, at exactly the version of `vitest`: without it (or with another version) `verify run` still runs the tests but cannot measure which code no row executed, and ends 3 (unmeasured) saying `@vitest/coverage-v8 <version> is not installed`
 - Android: `task` (the unit-test Gradle task, e.g. `:app:testDevDebugUnitTest`) and `package` are required; `resultsDir`, `jacoco`, `gradleArgs` are optional
 - iOS: `scheme`, `testTarget`, `module` and `destination` (`{"udid": …}` or `{"name": …}` — one simulator; the `JSONUI_TEST_VERIFY_IOS_UDID` environment variable wins, since a UDID differs per machine) are required; `project` or `workspace`, and `xcodebuildArgs`, are optional
 
