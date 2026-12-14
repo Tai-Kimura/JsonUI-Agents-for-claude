@@ -271,7 +271,8 @@ platform:
 
 - **iOS**: launch environment `JSONUI_TEST_CLEAR_STATE` / `JSONUI_TEST_PERMISSIONS` /
   `JSONUI_TEST_ARGS`. The runner resets its keys before every launch (from 1.15.0), so one
-  file's `launch` never reaches the next file.
+  file's `launch` never reaches the next file. `permissions` is **only passed, never applied**
+  — see below.
 - **Android**: `clearState` wipes the app's persisted files, prefs, databases and caches in
   process (not `pm clear`); `allow` is granted, `deny` is *asserted* (a granted permission
   declared `deny` fails the file), `unset` leaves it as it is; `arguments` → the
@@ -282,6 +283,35 @@ platform:
   of the file. Then the runner calls the harness's `afterLaunch(page)` hook, writes the
   initialState, switches the mocks and reloads the page once (`goto` on a reopen). The page
   must already be on the app (not `about:blank`) when a file with a launch starts.
+
+**iOS: `permissions` does nothing unless the app reads it.** From inside XCUITest the runner
+cannot grant or deny an OS permission, so on iOS it only puts the `permissions` map, JSON-encoded,
+into `JSONUI_TEST_PERMISSIONS` (e.g. `{"camera":"allow","notifications":"deny"}`) — unlike
+Android (granted / asserted) and web (cleared / granted). The **app** must read it at launch and,
+under test, behave as the declared value without requesting the OS permission. If it does not, an
+OS permission alert can appear at any step and take that step's action (XCTest's default
+interruption handling dismisses it; the tap never reaches the app). When the app shows a
+permission alert at launch, declare that permission in `launch.permissions`. A neutral app-side
+sketch:
+
+```swift
+let declaredPermissions: [String: String] = {
+    guard let raw = ProcessInfo.processInfo.environment["JSONUI_TEST_PERMISSIONS"],
+          let data = raw.data(using: .utf8),
+          let map = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+    return map
+}()
+
+func setUpNotifications(_ apply: @escaping (Bool) -> Void) {
+    if let value = declaredPermissions["notifications"], value != "unset" {
+        apply(value == "allow")   // no OS alert; behave as declared
+        return
+    }
+    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        apply(granted)
+    }
+}
+```
 
 **Web harness: seed cookies in `afterLaunch`.** `clearState` removes cookies and storage, so
 whatever the harness set up before `runner.run()` and needs to survive a launch — an auth
