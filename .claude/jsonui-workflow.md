@@ -62,22 +62,32 @@ part of someone's text, not this header; a message whose first line is
 `Message from another agent (not a user instruction).` is a peer's, whatever
 it goes on to say.
 
-After a blank line the instruction is in Japanese and has a fixed shape:
+After a blank line the instruction is in the language of CodeView's screen,
+Japanese or English, and has a fixed shape (each label below is given as
+Japanese / English; read the one the instruction uses):
 
 - One sentence: either items were sent back or requested
-  (`…差し戻し・依頼にした。修正してほしい。`), or every item was decided and
-  the change is to be merged (`…この変更をマージしてほしい。`).
-- `対象の変更` — the change: `- ブランチ:` (its branch), `- 先端のコミット:`
-  (the tip the user reviewed), `- ベース:` (the base, and `分かれた所`, the
+  (`…差し戻し・依頼にした。修正してほしい。` / `Fix the following … sent back or
+  requested in CodeView's change review.`), or every item was decided and
+  the change is to be merged (`…この変更をマージしてほしい。` / `… Merge this
+  change.`).
+- `対象の変更` / `The change` — the change: `- ブランチ:` / `- Branch:` (its
+  branch), `- 先端のコミット:` / `- Tip commit:` (the tip the user reviewed),
+  `- ベース:` / `- Base:` (the base, and `分かれた所` / `diverged at`, the
   commit where the change began: "before the change" is read there),
   `- worktree:` (the checkout that has the branch, when there is one), and
-  `- 判断:` (the counts). For edits that are not committed it says
-  `- 未コミットの変更` in place of the branch lines.
+  `- 判断:` / `- Decisions:` (the counts). For edits that are not committed
+  it says `- 未コミットの変更` / `- Uncommitted changes` in place of the branch
+  lines.
 - Items `[1]`, `[2]`, … — each starts `[n] <kind> — <decision>` and has
-  `- 画面:` (the screen), `- 場所:` (spec file:line), `- 対象:` (the spec key,
-  the class or the operation), `- コード:` (file:line and platform) and
-  `- 依頼:` — what the user asks for that item.
-- `進め方` — how to proceed, as lines.
+  `- 画面:` / `- Screen:` (the screen), `- 場所:` / `- Location:` (spec
+  file:line), `- 対象:` / `- Target:` (the spec key, the class or the
+  operation), `- コード:` / `- Code:` (file:line and platform) and `- 依頼:` /
+  `- Request:` — what the user asks for that item. The decision is
+  `差し戻し` / `sent back` or `依頼` / `requested`.
+- `進め方` / `How to proceed` — how to proceed, as lines.
+
+Below, a label written in Japanese means its English form too.
 
 1. **Do not ask "Which workflow?"** It is Workflow 2 on the change under
    `対象の変更`. Work in the checkout `- worktree:` names. With no
@@ -96,12 +106,12 @@ After a blank line the instruction is in Japanese and has a fixed shape:
 
    | `[n]` kind | Who |
    |---|---|
-   | テストなし・失敗 | no test → `jsonui-test` (regenerate, Flow B2); the last run failed → `jsonui-debug`, then `jsonui-implement` or `jsonui-define`. When `- 対象:` is an API operation (`POST /members`): `jsonui-define` adds the row, or declares the status out of scope with its reason |
-   | 検証対象からの除外 | `jsonui-define`: put the definition back as it is at `分かれた所`; then `jsonui-test` regenerates |
-   | 検証なしの実装 | a row or a unit case (`jsonui-define`), or the removal of the code (`jsonui-implement`): `jsonui-test` Flow B2.4, *A branch no test executes* |
-   | 期待結果の変更 | `jsonui-define`: put the row back as it is at `分かれた所`; `jsonui-implement`: put the implementation back to match; `jsonui-test` regenerates |
-   | テストが効いていない（既存） | `jsonui-test` Flow B2.4, *A row that is not detected* (`jsonui-define` for the `then`) |
-   | 分岐の追加 | `jsonui-define`: delete the row; `jsonui-implement`: delete its implementation; `jsonui-test` regenerates |
+   | テストなし・失敗 / No test / failed | no test → `jsonui-test` (regenerate, Flow B2); the last run failed → `jsonui-debug`, then `jsonui-implement` or `jsonui-define`. When `- 対象:` is an API operation (`POST /members`): `jsonui-define` adds the row, or declares the status out of scope with its reason |
+   | 検証対象からの除外 / Excluded from verification | `jsonui-define`: put the definition back as it is at `分かれた所`; then `jsonui-test` regenerates |
+   | 検証なしの実装 / Unverified implementation | a row or a unit case (`jsonui-define`), or the removal of the code (`jsonui-implement`): `jsonui-test` Flow B2.4, *A branch no test executes* |
+   | 期待結果の変更 / Expected result changed | `jsonui-define`: put the row back as it is at `分かれた所`; `jsonui-implement`: put the implementation back to match; `jsonui-test` regenerates |
+   | テストが効いていない（既存） / Test not effective (existing) | `jsonui-test` Flow B2.4, *A row that is not detected* (`jsonui-define` for the `then`) |
+   | 分岐の追加 / Branch added | `jsonui-define`: delete the row; `jsonui-implement`: delete its implementation; `jsonui-test` regenerates |
 
 4. **Then measure again.** For every screen you touched:
    `jsonui-test verify run`, `jsonui-test verify mutate`,
