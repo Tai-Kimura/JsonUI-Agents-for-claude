@@ -237,7 +237,7 @@ Wire the JsonUITestRunner XCUITest driver into the iOS project:
 
    ```swift
    // Package.swift or via Xcode → File → Add Packages
-   .package(url: "https://github.com/Tai-Kimura/jsonui-test-runner-ios", from: "2.6.0")
+   .package(url: "https://github.com/Tai-Kimura/jsonui-test-runner-ios", from: "2.7.0")
    ```
 
 4. Link `JsonUITestRunner` to the UI test target.
@@ -257,6 +257,25 @@ Wire the JsonUITestRunner XCUITest driver into the iOS project:
    ```
 
 6. Run `xcodebuild test` or in Xcode to verify.
+
+   The host that runs the `.test.json` files lets the runner launch the app
+   (jsonui-test-runner-ios 2.7.0+): it sets its own `launchEnvironment` keys,
+   does **not** call `app.launch()`, and passes `runnerLaunchesApp = true`.
+   The runner then launches once per test method — with the file's `launch`,
+   `mocks` and `initialState` when it has them — instead of relaunching after
+   the host's launch:
+
+   ```swift
+   let app = XCUIApplication()
+   app.launchEnvironment["UITEST_API_BASE_URL"] = mockBaseURL  // the host's own keys
+   var config = TestRunnerConfig()
+   config.runnerLaunchesApp = true                             // no app.launch() here
+   let result = JsonUITestRunner(app: app, config: config).run(screenTest: screenTest)
+   ```
+
+   An existing host that calls `app.launch()` before `run` keeps working (two
+   launches for a file with `launch` / `mocks` / `initialState`). To move it:
+   delete the `app.launch()` call and add `config.runnerLaunchesApp = true`.
 
 7. **If tests use `addMedia`** (photo-library seeding, simulator only):
    - Set `test.install.ios.uitestBundleId` in the config to the UI test
