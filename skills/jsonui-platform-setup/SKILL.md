@@ -321,6 +321,21 @@ Wire UIAutomator-based driver:
 
 3. Verify: `./gradlew connectedAndroidTest`
 
+4. Branch-test harness (`create<Screen>BranchHarness`, unit tests): build every
+   `OkHttpClient` it makes on the runtime's dispatcher, so the calls a row
+   leaves running are cancelled and waited for before `Dispatchers.Main` is
+   reset:
+
+   ```kotlin
+   OkHttpClient.Builder().dispatcher(BranchHttp.dispatcher)
+   ```
+
+   Without it, a call returning to Main while Main is reset can throw
+   `Dispatchers.Main is used concurrently with setting it` on a busy machine.
+   When the app gives the harness no way to pass its own client, only the
+   runtime's `advanceUntilIdle` at the end of the row helps, and the race
+   remains.
+
 ### Web test setup
 
 Wire Playwright:
